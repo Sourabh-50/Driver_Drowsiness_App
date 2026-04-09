@@ -1,0 +1,129 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    
+    function isManager() {
+      return isAuthenticated() && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager';
+    }
+    
+    function isDriver() {
+      return isAuthenticated() && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'driver';
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isAssignedManager(driverId) {
+      return isManager() && 
+        get(/databases/$(database)/documents/users/$(driverId)).data.assignedManagerId == request.auth.uid;
+    }
+    
+    // Users collection
+    match /users/{userId} {
+      // Users can read their own data
+      allow read: if isOwner(userId) || isAdmin();
+      
+      // Managers can read assigned drivers
+      allow read: if isAssignedManager(userId);
+      
+      // Only admins can create/delete users
+      allow create, delete: if isAdmin();
+      
+      // Users can update their own profile (limited fields)
+      allow update: if isOwner(userId) && 
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name', 'phone', 'avatarUrl']);
+      
+      // Admins can update any user
+      allow update: if isAdmin();
+    }
+    
+    // Devices collection
+    match /devices/{deviceId} {
+      // Device owner and admins can read
+      allow read: if isAuthenticated() &&
+        (resource.data.pairedUserId == request.auth.uid || isAdmin());
+      
+      // Managers can read devices of assigned drivers
+      allow read: if isManager() && isAssignedManager(resource.data.pairedUserId);
+      
+      // Only admins can create devices
+      allow create: if isAdmin();
+      
+      // Device can update its own status (via service account)
+      // Paired user can update limited fields
+      allow update: if isOwner(resource.data.pairedUserId) &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['lastSeenAt', 'status']);
+      
+      allow update: if isAdmin();
+    }
+    
+    // Trips collection
+    match /trips/{tripId} {
+      // Driver can read own trips
+      allow read: if isAuthenticated() && resource.data.driverId == request.auth.uid;
+      
+      // Admins can read all
+      allow read: if isAdmin();
+      
+      // Managers can read trips of assigned drivers
+      allow read: if isAssignedManager(resource.data.driverId);
+      
+      // Devices create trips (via Cloud Function)
+      // Drivers can update trip status
+      allow update: if isAuthenticated() && 
+        resource.data.driverId == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['endTime', 'status', 'alertCount']);
+      
+      allow create, delete: if isAdmin();
+    }
+    
+    // Alerts collection
+    match /alerts/{alertId} {
+      // Driver can read own alerts
+      allow read: if isAuthenticated() && resource.data.driverId == request.auth.uid;
+      
+      // Admins can read all
+      allow read: if isAdmin();
+      
+      // Managers can read alerts of assigned drivers
+      allow read: if isAssignedManager(resource.data.driverId);
+      
+      // Drivers can acknowledge alerts
+      allow update: if isAuthenticated() && 
+        resource.data.driverId == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['acknowledged']);
+      
+      // Alerts are created by Cloud Functions only
+      allow create, delete: if false;
+    }
+    
+    // Subscriptions collection
+    match /subscriptions/{subscriptionId} {
+      // User can read own subscription
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      
+      // Admins can read/write all
+      allow read, write: if isAdmin();
+      
+      // No other writes allowed (handled by backend)
+      allow write: if false;
+    }
+  }
+}

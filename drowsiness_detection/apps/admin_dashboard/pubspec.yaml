@@ -1,0 +1,47 @@
+name: admin_dashboard
+description: DrowsyGuard Admin/Manager Web Dashboard
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  
+  # State Management
+  flutter_riverpod: ^2.4.9
+  riverpod_annotation: ^2.3.3
+  
+  # Navigation
+  go_router: ^13.0.0
+  
+  # Firebase
+  firebase_core: ^2.24.2
+  firebase_auth: ^4.16.0
+  cloud_firestore: ^4.14.0
+  
+  # Charts
+  fl_chart: ^0.66.0
+  
+  # Utils
+  intl: ^0.18.1
+  data_table_2: ^2.5.10
+  
+  # UI
+  google_fonts: ^6.1.0
+  
+  # Shared Packages
+  shared_models:
+    path: ../../packages/shared_models
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+  build_runner: ^2.4.8
+  riverpod_generator: ^2.3.9
+
+flutter:
+  uses-material-design: true
